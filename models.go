@@ -6,6 +6,14 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
+// ProfileResponse — DTO для ответа по профилю пользователя
+type ProfileResponse struct {
+	ID        int       `json:"id"`
+	Email     string    `json:"email"`
+	Username  string    `json:"username"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
 // User представляет пользователя в системе
 type User struct {
 	ID           int       `json:"id"`

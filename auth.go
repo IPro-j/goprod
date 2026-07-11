@@ -1,12 +1,21 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
-	// TODO: Добавьте необходимые импорты:
-	// "time"
-	// "github.com/golang-jwt/jwt/v5"
-	// "golang.org/x/crypto/bcrypt"
+	"regexp"
+	"time"
+
+	"github.com/golang-jwt/jwt/v5"
+	"golang.org/x/crypto/bcrypt"
+)
+
+var (
+	reDigit   = regexp.MustCompile(`\d`)
+	reUpper   = regexp.MustCompile(`[A-Z]`)
+	reLower   = regexp.MustCompile(`[a-z]`)
+	reSpecial = regexp.MustCompile(`[!@#$%^&*(),.?":{}|<>]`)
 )
 
 var jwtSecret []byte
@@ -21,66 +30,56 @@ func InitAuth() {
 
 // HashPassword хеширует пароль с использованием bcrypt
 func HashPassword(password string) (string, error) {
-	// TODO: Реализуйте хеширование пароля
-	//
-	// Что нужно сделать:
-	// 1. Импортируйте "golang.org/x/crypto/bcrypt"
-	// 2. Используйте bcrypt.GenerateFromPassword()
-	// 3. Передайте []byte(password) и bcrypt.DefaultCost
-	// 4. Обработайте ошибку и верните результат как string
-	//
-	// Документация: https://pkg.go.dev/golang.org/x/crypto/bcrypt#GenerateFromPassword
-
-	return "", fmt.Errorf("not implemented - реализуйте хеширование пароля с bcrypt")
+	bytes, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		return "", err
+	}
+	return string(bytes), nil
 }
 
 // CheckPassword проверяет пароль против хеша
 func CheckPassword(password, hash string) bool {
-	// TODO: Реализуйте проверку пароля
-	//
-	// Что нужно сделать:
-	// 1. Используйте bcrypt.CompareHashAndPassword()
-	// 2. Передайте []byte(hash) и []byte(password)
-	// 3. Верните true если ошибки нет, false если есть
-	//
-	// Документация: https://pkg.go.dev/golang.org/x/crypto/bcrypt#CompareHashAndPassword
-
-	return false // Временная заглушка
+	err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(password))
+	return err == nil
 }
 
 // GenerateToken создает JWT токен для пользователя
 func GenerateToken(user User) (string, error) {
-	// TODO: Реализуйте генерацию JWT токена
-	//
-	// Что нужно сделать:
-	// 1. Импортируйте "time" и "github.com/golang-jwt/jwt/v5"
-	// 2. Создайте Claims структуру с данными пользователя
-	//    - Заполните UserID, Email, Username
-	//    - Установите ExpiresAt на 24 часа вперед: jwt.NewNumericDate(time.Now().Add(24 * time.Hour))
-	//    - Установите IssuedAt на текущее время: jwt.NewNumericDate(time.Now())
-	// 3. Создайте токен с помощью jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	// 4. Подпишите токен с помощью token.SignedString(jwtSecret)
-	//
-	// Документация: https://pkg.go.dev/github.com/golang-jwt/jwt/v5
+	claims := &Claims{
+		UserID:   user.ID,
+		Email:    user.Email,
+		Username: user.Username,
+		RegisteredClaims: jwt.RegisteredClaims{
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(24 * time.Hour)),
+			IssuedAt:  jwt.NewNumericDate(time.Now()),
+		},
+	}
 
-	return "", fmt.Errorf("not implemented - реализуйте генерацию JWT токена")
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	signedToken, err := token.SignedString(jwtSecret)
+	if err != nil {
+		return "", err
+	}
+
+	return signedToken, nil
 }
 
 // ValidateToken проверяет и парсит JWT токен
 func ValidateToken(tokenString string) (*Claims, error) {
-	// TODO: Реализуйте валидацию JWT токена
-	//
-	// Что нужно сделать:
-	// 1. Создайте пустую структуру claims := &Claims{}
-	// 2. Используйте jwt.ParseWithClaims() для парсинга токена
-	// 3. В keyFunc проверьте, что алгоритм подписи HMAC (*jwt.SigningMethodHMAC)
-	// 4. Верните jwtSecret как ключ для проверки подписи
-	// 5. Проверьте, что токен валиден (token.Valid)
-	// 6. Верните claims и ошибку
-	//
-	// Подсказка: keyFunc - это функция func(token *jwt.Token) (interface{}, error)
+	claims := &Claims{}
 
-	return nil, fmt.Errorf("not implemented - реализуйте валидацию JWT токена")
+	token, err := jwt.ParseWithClaims(tokenString, claims, func(token *jwt.Token) (interface{}, error) {
+		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, jwt.ErrSignatureInvalid
+		}
+		return jwtSecret, nil
+	})
+
+	if err != nil || !token.Valid {
+		return nil, errors.New("invalid or expired token")
+	}
+
+	return claims, nil
 }
 
 // ValidatePassword проверяет требования к паролю
@@ -88,13 +87,18 @@ func ValidatePassword(password string) error {
 	if len(password) < 8 {
 		return fmt.Errorf("password must be at least 8 characters long")
 	}
-
-	// TODO: Добавьте дополнительные проверки если необходимо
-	// Идеи для улучшения:
-	// - проверка наличия цифр
-	// - проверка наличия заглавных букв
-	// - проверка наличие специальных символов
-
+	if !reDigit.MatchString(password) {
+		return fmt.Errorf("password must contain at least one digit")
+	}
+	if !reUpper.MatchString(password) {
+		return fmt.Errorf("password must contain at least one uppercase letter")
+	}
+	if !reLower.MatchString(password) {
+		return fmt.Errorf("password must contain at least one lowercase letter")
+	}
+	if !reSpecial.MatchString(password) {
+		return fmt.Errorf("password must contain at least one special character")
+	}
 	return nil
 }
 
@@ -104,8 +108,11 @@ func ValidateEmail(email string) error {
 		return fmt.Errorf("email is required")
 	}
 
-	// TODO: Добавьте более строгую валидацию email если необходимо
-	// Можно использовать regexp.MatchString() для проверки формата
+	// Простая регулярка для базовой валидации email
+	emailRegex := regexp.MustCompile(`^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$`)
+	if !emailRegex.MatchString(email) {
+		return fmt.Errorf("invalid email format")
+	}
 
 	return nil
 }
