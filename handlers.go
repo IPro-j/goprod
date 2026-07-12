@@ -174,8 +174,12 @@ func sendJSONResponse(w http.ResponseWriter, data interface{}, statusCode int) {
 func sendErrorResponse(w http.ResponseWriter, message string, statusCode int) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(statusCode)
+
 	response := map[string]string{"error": message}
-	json.NewEncoder(w).Encode(response)
+	if err := json.NewEncoder(w).Encode(response); err != nil {
+		// Если не удалось даже JSON отправить — логируем и сдаёмся
+		log.Printf("failed to encode error response: %v", err)
+	}
 }
 
 // parseJSONRequest парсит JSON из тела запроса (вспомогательная функция)

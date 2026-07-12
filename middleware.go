@@ -11,13 +11,13 @@ func AuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		authHeader := r.Header.Get("Authorization")
 		if authHeader == "" {
-			http.Error(w, `{"error":"missing authorization token"}`, http.StatusUnauthorized)
+			sendErrorResponse(w, "missing authorization token", http.StatusUnauthorized)
 			return
 		}
 
 		// Ожидаем формат: "Bearer <token>"
 		if !strings.HasPrefix(authHeader, "Bearer ") {
-			http.Error(w, `{"error":"invalid authorization header format"}`, http.StatusUnauthorized)
+			sendErrorResponse(w, "invalid authorization header format", http.StatusUnauthorized)
 			return
 		}
 
@@ -25,7 +25,7 @@ func AuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 
 		claims, err := ValidateToken(tokenString)
 		if err != nil {
-			http.Error(w, `{"error":"invalid or expired token"}`, http.StatusUnauthorized)
+			sendErrorResponse(w, "invalid or expired token", http.StatusUnauthorized)
 			return
 		}
 
