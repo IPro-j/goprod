@@ -27,7 +27,18 @@ func RegisterHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	exists, err := UserExistsByEmail(req.Email)
+	exists, err := UserExistsByName(req.Username)
+	if err != nil {
+		log.Printf("Error checking user existence: %v", err)
+		sendErrorResponse(w, "Internal server error", http.StatusInternalServerError)
+		return
+	}
+	if exists {
+		sendErrorResponse(w, "User with this name already exists", http.StatusConflict)
+		return
+	}
+
+	exists, err = UserExistsByEmail(req.Email)
 	if err != nil {
 		log.Printf("Error checking user existence: %v", err)
 		sendErrorResponse(w, "Internal server error", http.StatusInternalServerError)

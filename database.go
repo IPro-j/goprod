@@ -59,7 +59,7 @@ func CreateUser(email, username, passwordHash string) (*User, error) {
 func GetUserByEmail(email string) (*User, error) {
 	var u User
 
-	query := `SELECT id, email, username, password_hash, created_at FROM users WHERE email = $1`
+	query := `SELECT id, email, username, created_at FROM users WHERE email = $1`
 	err := db.QueryRow(query, email).Scan(&u.ID, &u.Email, &u.Username, &u.CreatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, sql.ErrNoRows
@@ -75,7 +75,7 @@ func GetUserByEmail(email string) (*User, error) {
 func GetUserByID(userID int) (*User, error) {
 	var u User
 
-	query := `SELECT id, email, username, password_hash, created_at FROM users WHERE id = $1`
+	query := `SELECT id, email, username, created_at FROM users WHERE id = $1`
 	err := db.QueryRow(query, userID).Scan(&u.ID, &u.Email, &u.Username, &u.CreatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, sql.ErrNoRows
@@ -85,6 +85,19 @@ func GetUserByID(userID int) (*User, error) {
 	}
 
 	return &u, nil
+}
+
+// UserExists проверяет, существует ли дубликат username
+func UserExistsByName(username string) (bool, error) {
+	var exists bool
+
+	query := `SELECT EXISTS(SELECT 1 FROM users WHERE username = $1)`
+	err := db.QueryRow(query, username).Scan(&exists)
+	if err != nil {
+		return false, fmt.Errorf("failed to check user existence: %w", err)
+	}
+
+	return exists, nil
 }
 
 // UserExistsByEmail проверяет, существует ли пользователь с данным email
